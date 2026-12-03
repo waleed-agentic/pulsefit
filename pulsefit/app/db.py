@@ -1,8 +1,14 @@
 """Database: plain sqlite3 (standard library). One file, easy to read."""
 import os
 import sqlite3
+from pathlib import Path
 
-DB_PATH = os.environ.get("PULSEFIT_DB", "pulsefit.db")
+# Vercel serverless environment mein read-only issue se bachne ke liye /tmp folder use karein
+if os.environ.get("VERCEL"):
+    DB_PATH = "/tmp/pulsefit.db"
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    DB_PATH = str(BASE_DIR / "pulsefit.db")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS gym   (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
