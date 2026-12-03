@@ -1,6 +1,7 @@
 """Web API (FastAPI). Permissions are enforced HERE, on the server."""
 import json
 import os
+import runpy
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -16,7 +17,8 @@ from .service import recalculate_all
 
 MANAGER_TOKEN = os.environ.get("PULSEFIT_MANAGER_TOKEN", "manager-demo-token")
 DEMO_MODE = os.environ.get("PULSEFIT_DEMO", "1") == "1"   # exposes coach tokens for the demo picker
-STATIC = Path(__file__).resolve().parent.parent / "static"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+STATIC = ROOT_DIR / "static"
 RECALC_HOUR = 3   # nightly recalculation at 03:00 server time
 
 
@@ -39,8 +41,15 @@ def _scheduler_loop():
 async def lifespan(app):
     conn = connect()
     init_db(conn)
+    count = conn.execute("SELECT COUNT(*) FROM member").fetchone()[0]
     conn.close()
-    if os.environ.get("PULSEFIT_SCHEDULER", "1") == "1":
+
+    if count == 0:
+        seed_file = ROOT_DIR / "seed.py"
+        if seed_file.exists():
+            runpy.run_path(str(seed_file), run_name="__main__")
+
+    if os.environ.get("PULSEFIT_SCHEDULER", "1") == "1" and not os.environ.get("VERCEL"):
         threading.Thread(target=_scheduler_loop, daemon=True).start()
     yield
 
